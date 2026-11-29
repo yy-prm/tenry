@@ -33,7 +33,9 @@
   const app = document.getElementById("app"), splash = document.getElementById("splash");
   document.getElementById("direct").href = GAS_URL;
   app.src = GAS_URL;
-  app.addEventListener("load", () => splash.classList.add("hide"));
+    const hide = () => splash.classList.add("hide");
+  window.addEventListener("message", e => { if (e.data === "tenry-ready") hide(); });
+  app.addEventListener("load", () => setTimeout(hide, 4000));
   setTimeout(() => { document.getElementById("help").style.display = "block"; }, 8000);
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
