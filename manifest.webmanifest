@@ -1,6 +1,6 @@
 {
-  "name": "てんりー（天理センター）",
-  "short_name": "てんりー",
+  "name": "Tenry",
+  "short_name": "Tenry",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
