@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>トイレ清掃当番表</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef0f3;color:#1d2530;font-family:"Noto Sans JP","Hiragino Sans","Yu Gothic",Meiryo,sans-serif}
+.wrap{max-width:820px;margin:0 auto;padding:16px}
+/* 設定（印刷しない） */
+.ctrl{background:#fff;border-radius:16px;padding:16px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.ctrl h1{font-size:18px;margin:0 0 4px}
+.ctrl p.sub{margin:0 0 14px;font-size:12.5px;color:#5d6a7e;line-height:1.6}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}
+.f{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#5d6a7e}
+.f select,.f input,.f textarea{font:inherit;font-size:15px;font-weight:400;color:#1d2530;padding:8px 10px;border:1px solid #d5dbe3;border-radius:10px;background:#fff}
+.f textarea{width:220px;height:230px;resize:vertical;line-height:1.6}
+.cols{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+button{font:inherit;font-size:14px;font-weight:700;border:0;border-radius:10px;padding:10px 16px;cursor:pointer}
+.pri{background:#2f5d7c;color:#fff}
+.gho{background:#eef0f3;color:#2f5d7c}
+.note{font-size:12px;color:#5d6a7e;line-height:1.6;margin:6px 0 0}
+/* 印刷する表 */
+.paper{background:#fff;padding:28px 26px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.paper h2{text-align:center;font-size:24px;margin:0 0 4px;letter-spacing:.08em}
+.paper .period{text-align:center;font-size:14px;color:#444;margin:0 0 16px}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th,td{border:1.5px solid #333;text-align:center}
+thead th{font-size:15px;padding:8px 0;background:#f2f2f2}
+th.m{width:13%;font-size:17px}
+td{font-size:22px;height:64px;letter-spacing:.05em}
+.foot{margin-top:10px;font-size:12px;color:#444}
+@media print{
+  @page{size:A4 portrait;margin:12mm}
+  body{background:#fff}
+  .ctrl{display:none}
+  .wrap{padding:0;max-width:none}
+  .paper{box-shadow:none;padding:0}
+  td{height:var(--rh,17mm);font-size:24px}
+  thead th{font-size:14px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="ctrl">
+    <h1>トイレ清掃当番表をつくる</h1>
+    <p class="sub">期間を選ぶと、メンバーの順番どおりに第1〜4週の当番が自動で入ります。前の表の続きから始まるので、そのまま印刷するだけでOKです。</p>
+    <div class="cols">
+      <div>
+        <div class="row">
+          <label class="f">開始の年<select id="y"></select></label>
+          <label class="f">開始の月<select id="m"></select></label>
+          <label class="f">何か月分<select id="n"><option>6</option><option>7</option><option selected>12</option></select></label>
+        </div>
+        <div class="row">
+          <label class="f">開始月の第1週の人<select id="first"></select></label>
+        </div>
+        <p class="note">「開始月の第1週の人」は、前の表の続きになる人が自動で選ばれます。<br>ずれていたら、ここで選び直してください。</p>
+        <div class="btns">
+          <button class="pri" id="print">印刷する</button>
+          <button class="gho" id="reset">最初の設定に戻す</button>
+        </div>
+      </div>
+      <label class="f">メンバーの順番（1行に1人）<textarea id="members"></textarea></label>
+    </div>
+  </div>
+
+  <div class="paper">
+    <h2>トイレ清掃当番表</h2>
+    <p class="period" id="period"></p>
+    <table>
+      <thead><tr><th class="m">月</th><th>第1週</th><th>第2週</th><th>第3週</th><th>第4週</th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table>
+    <p class="foot">清掃したら名前に○をつけてください。都合が悪いときは交代した人の名前を書いてください。</p>
+  </div>
+</div>
+
+<script>
+/* ===== 決まり =====
+ * メンバーの順番に、毎月4人ずつ（第1〜4週）回していく。
+ * 基準：2026年6月の第1週＝上田（今まで手で作っていた表に合わせている）
+ * 基準からの週の数で、だれの番かを計算する。
+ * 設定（メンバー・基準）は、この端末に覚えておく。
+ * ※GASは「スラッシュ2つ」をコメントと間違えて消すことがあるので、ここでは使わない
+ */
+var DEFAULT = { members: ["上田","戸田","大志","渡邉","宇杉","笹川","優志","松村","竹村","石田"], baseY: 2026, baseM: 6, baseFirst: "上田" };
+var KEY = "tenry_toilet_v1";
+function load(){ try { var s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && s.members && s.members.length) return s; } catch(e){} return JSON.parse(JSON.stringify(DEFAULT)); }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+var S = load();
+var $ = function(id){ return document.getElementById(id); };
+var esc = function(t){ return String(t).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); };
+var mod = function(a, n){ return ((a % n) + n) % n; };
+
+/* 開始年月：次の表になりそうな月（今月）を最初に選んでおく */
+var now = new Date();
+(function(){
+  var y = now.getFullYear(), h = "";
+  for (var i = y - 1; i <= y + 3; i++) h += '<option value="' + i + '"' + (i === y ? " selected" : "") + ">" + i + "年</option>";
+  $("y").innerHTML = h; h = "";
+  for (var m = 1; m <= 12; m++) h += '<option value="' + m + '"' + (m === now.getMonth() + 1 ? " selected" : "") + ">" + m + "月</option>";
+  $("m").innerHTML = h;
+})();
+
+/* 基準の人と月から、指定した年月の第1週の人を計算 */
+function autoFirst(y, m){
+  var L = S.members, b = L.indexOf(S.baseFirst); if (b < 0) b = 0;
+  var months = (y - S.baseY) * 12 + (m - S.baseM);
+  return L[mod(b + months * 4, L.length)];
+}
+function fillFirst(sel){
+  $("first").innerHTML = S.members.map(function(n){ return '<option' + (n === sel ? " selected" : "") + ">" + esc(n) + "</option>"; }).join("");
+}
+function render(){
+  var y = +$("y").value, m = +$("m").value, n = +$("n").value, L = S.members;
+  var start = L.indexOf($("first").value); if (start < 0) start = 0;
+  var rows = "", k = start;
+  for (var i = 0; i < n; i++) {
+    var mm = mod(m - 1 + i, 12) + 1;
+    rows += '<tr><th class="m">' + mm + "月</th>";
+    for (var w = 0; w < 4; w++) { rows += "<td>" + esc(L[mod(k, L.length)]) + "</td>"; k++; }
+    rows += "</tr>";
+  }
+  $("tb").innerHTML = rows;
+  document.documentElement.style.setProperty("--rh", Math.min(30, Math.floor(215 / n)) + "mm");   /* 月数に合わせて、印刷で1枚に収まる高さにする */
+  var ey = y + Math.floor((m - 1 + n - 1) / 12), em = mod(m - 1 + n - 1, 12) + 1;
+  $("period").textContent = y + "年" + m + "月 〜 " + (ey !== y ? ey + "年" : "") + em + "月";
+}
+/* 期間を変えたら、続きの人を自動で選び直す */
+function onPeriod(){ fillFirst(autoFirst(+$("y").value, +$("m").value)); render(); }
+/* 第1週の人を手で選び直したら、それを新しい基準として覚える（次からはそこからの続きになる） */
+$("first").onchange = function(){ S.baseY = +$("y").value; S.baseM = +$("m").value; S.baseFirst = $("first").value; save(); render(); };
+$("y").onchange = onPeriod; $("m").onchange = onPeriod; $("n").onchange = render;
+$("members").value = S.members.join("\n");
+$("members").oninput = function(){
+  var cur = $("first").value;
+  var L = $("members").value.split("\n").map(function(t){ return t.trim(); }).filter(Boolean);
+  if (!L.length) return;
+  /* メンバーが変わったら、今表示している期間の第1週の人を基準にし直す（表がずれないように） */
+  S.members = L; S.baseY = +$("y").value; S.baseM = +$("m").value; S.baseFirst = L.indexOf(cur) >= 0 ? cur : L[0];
+  save(); fillFirst(S.baseFirst); render();
+};
+$("print").onclick = function(){ window.print(); };
+$("reset").onclick = function(){
+  if (!confirm("メンバーと順番を最初の設定に戻します。よろしいですか？")) return;
+  S = JSON.parse(JSON.stringify(DEFAULT)); save(); $("members").value = S.members.join("\n"); onPeriod();
+};
+onPeriod();
+</script>
+</body>
+</html>
