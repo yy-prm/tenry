@@ -17,6 +17,9 @@ body{margin:0;background:#eef0f3;color:#1d2530;font-family:"Noto Sans JP","Hirag
 .f{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#5d6a7e}
 .f select,.f input,.f textarea{font:inherit;font-size:15px;font-weight:400;color:#1d2530;padding:8px 10px;border:1px solid #d5dbe3;border-radius:10px;background:#fff}
 .f textarea{width:220px;height:230px;resize:vertical;line-height:1.6}
+.f textarea[readonly]{background:#f5f6f8;color:#5d6a7e;cursor:default}
+.f textarea.editing{border:2px solid #2f5d7c;background:#fff;color:#1d2530}
+#editMem.on{background:#2f5d7c;color:#fff}
 .cols{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
 button{font:inherit;font-size:14px;font-weight:700;border:0;border-radius:10px;padding:10px 16px;cursor:pointer}
@@ -50,7 +53,7 @@ td{font-size:22px;height:64px;letter-spacing:.05em}
 <div class="wrap">
   <div class="ctrl">
     <h1>トイレ清掃当番表をつくる</h1>
-    <p class="sub">期間を選ぶと、メンバーの順番どおりに第1〜4週の当番が自動で入ります。前の表の続きから始まるので、そのまま印刷するだけでOKです。</p>
+    <p class="sub">基本は1年の初め（1月から12か月分）に作ります。メンバーが入れ替わったときは、途中の月から作り直してもOKです。<br>期間を選ぶと、メンバーの順番どおりに第1〜4週の当番が自動で入ります。前の表の続きから始まるので、そのまま印刷するだけでOKです。</p>
     <div class="cols">
       <div>
         <div class="row">
@@ -67,7 +70,10 @@ td{font-size:22px;height:64px;letter-spacing:.05em}
           <button class="gho" id="reset">最初の設定に戻す</button>
         </div>
       </div>
-      <label class="f">メンバーの順番（1行に1人）<textarea id="members"></textarea></label>
+      <div class="f">メンバーの順番（1行に1人）
+        <textarea id="members" readonly></textarea>
+        <button class="gho" id="editMem" type="button">メンバーを編集する</button>
+      </div>
     </div>
   </div>
 
@@ -99,13 +105,13 @@ var $ = function(id){ return document.getElementById(id); };
 var esc = function(t){ return String(t).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); };
 var mod = function(a, n){ return ((a % n) + n) % n; };
 
-/* 開始年月：次の表になりそうな月（今月）を最初に選んでおく */
+/* 開始年月：基本は1年の初めに作るので「1月」から。10〜12月に開いたら来年の1月を選んでおく */
 var now = new Date();
 (function(){
-  var y = now.getFullYear(), h = "";
+  var y = now.getFullYear() + (now.getMonth() + 1 >= 10 ? 1 : 0), h = "";
   for (var i = y - 1; i <= y + 3; i++) h += '<option value="' + i + '"' + (i === y ? " selected" : "") + ">" + i + "年</option>";
   $("y").innerHTML = h; h = "";
-  for (var m = 1; m <= 12; m++) h += '<option value="' + m + '"' + (m === now.getMonth() + 1 ? " selected" : "") + ">" + m + "月</option>";
+  for (var m = 1; m <= 12; m++) h += '<option value="' + m + '"' + (m === 1 ? " selected" : "") + ">" + m + "月</option>";
   $("m").innerHTML = h;
 })();
 
@@ -146,6 +152,12 @@ $("members").oninput = function(){
   /* メンバーが変わったら、今表示している期間の第1週の人を基準にし直す（表がずれないように） */
   S.members = L; S.baseY = +$("y").value; S.baseM = +$("m").value; S.baseFirst = L.indexOf(cur) >= 0 ? cur : L[0];
   save(); fillFirst(S.baseFirst); render();
+};
+/* メンバーの欄は、うっかり書き換えないよう「編集する」を押してから */
+$("editMem").onclick = function(){
+  var t = $("members"), on = t.hasAttribute("readonly");
+  if (on) { t.removeAttribute("readonly"); t.classList.add("editing"); t.focus(); this.textContent = "編集を終わる"; this.classList.add("on"); }
+  else { t.setAttribute("readonly", ""); t.classList.remove("editing"); this.textContent = "メンバーを編集する"; this.classList.remove("on"); }
 };
 $("print").onclick = function(){ window.print(); };
 $("reset").onclick = function(){
